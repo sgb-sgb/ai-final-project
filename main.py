@@ -9,6 +9,7 @@
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
 import csv
+import statistics
 
 import config
 
@@ -29,19 +30,58 @@ def 정제(행들, 설정):
     남김 = []
     버림 = {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0}
 
+    유효값 = []
+    for 행 in 행들:
+        원값 = (행[설정["수치열"]] or "").strip()
+        if not 원값:
+            continue
+        if "~" in 원값:
+            try:
+                시작, 종료 = 원값.split("~")
+                시작시, 시작분 = map(int, 시작.strip().split(":"))
+                종료시, 종료분 = map(int, 종료.strip().split(":"))
+                시작분수 = 시작시 * 60 + 시작분
+                종료분수 = 종료시 * 60 + 종료분
+                경과분 = 종료분수 - 시작분수
+                if 경과분 < 0:
+                    경과분 += 24 * 60
+                유효값.append(경과분 / 60)
+            except (ValueError, TypeError):
+                continue
+        elif 원값.isdigit():
+            유효값.append(float(int(원값)))
+
+    중앙값 = statistics.median(유효값) if 유효값 else 0
+
     for 행 in 행들:
         분류 = 행[설정["분류열"]]
-        원값 = 행[설정["수치열"]]
+        원값 = (행[설정["수치열"]] or "").strip()
 
-        if 원값 is None or 원값.strip() == "":
-            버림["수치가 비어 있음"] += 1
-            continue
+        if 원값 == "":
+            값 = 중앙값
+        elif "~" in 원값:
+            try:
+                시작, 종료 = 원값.split("~")
+                시작시, 시작분 = map(int, 시작.strip().split(":"))
+                종료시, 종료분 = map(int, 종료.strip().split(":"))
+                시작분수 = 시작시 * 60 + 시작분
+                종료분수 = 종료시 * 60 + 종료분
+                경과분 = 종료분수 - 시작분수
+                if 경과분 < 0:
+                    경과분 += 24 * 60
+                값 = 경과분 / 60
 
-        try:
-            값 = int(원값)
-        except ValueError:
-            버림["숫자가 아님"] += 1
-            continue
+                if 시작분수 >= 18 * 60 or 시작분수 < 6 * 60 or 종료분수 <= 6 * 60:
+                    분류 = "밤잠"
+            except (ValueError, TypeError):
+                버림["숫자가 아님"] += 1
+                continue
+        else:
+            try:
+                값 = int(원값)
+            except ValueError:
+                버림["숫자가 아님"] += 1
+                continue
 
         if 값 < 0 or 값 > 설정["최댓값"]:
             버림["범위 밖"] += 1
